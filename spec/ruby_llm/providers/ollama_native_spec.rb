@@ -204,20 +204,39 @@ RSpec.describe RubyLLM::Providers::OllamaNative do
     )
   end
 
-  it 'leaves every model and embedding seam unimplemented' do
-    expect { protocol.models_url }.to raise_error(NotImplementedError, /models_url/)
+  it 'implements the model and embedding seams' do
+    stub_request(:post, 'http://localhost:11434/api/show')
+      .to_return(status: 200, headers: { 'Content-Type' => 'application/json' },
+                 body: JSON.generate('capabilities' => %w[completion vision audio tools thinking]))
+    tags_response = instance_double(Faraday::Response, body: {
+                                      'models' => [
+                                        {
+                                          'name' => 'gemma4:12b-mlx',
+                                          'modified_at' => '2026-12-11T17:09:18.562012113+08:00',
+                                          'size' => 1, 'digest' => 'fake', 'details' => {},
+                                          'capabilities' => %w[completion vision audio tools thinking]
+                                        }
+                                      ]
+                                    })
+    embed_response = instance_double(Faraday::Response, body: {
+                                       'embeddings' => [[0.1, 0.2]], 'prompt_eval_count' => 3
+                                     })
+
+    expect(protocol.models_url).to eq('api/tags')
+    expect(protocol.show_model('gemma4:12b-mlx')).to eq(%w[completion vision audio tools thinking])
+    models = protocol.parse_list_models_response(tags_response, :ollama_native)
+    expect(models.map(&:id)).to eq(%w[gemma4:12b-mlx])
+    expect(models.first.metadata[:context_length]).to be_nil
+    expect(protocol.embedding_url(model: 'x')).to eq('api/embed')
+    expect(protocol.render_embedding_payload('text', model: 'x', dimensions: nil))
+      .to eq({ model: 'x', input: 'text' })
     expect do
-      protocol.parse_list_models_response(nil, :ollama_native)
-    end.to raise_error(NotImplementedError, /parse_list_models_response/)
-    expect { protocol.show_model('gemma4:12b-mlx') }.to raise_error(NotImplementedError, /show_model/)
-    expect { protocol.embedding_url(model: 'x') }.to raise_error(NotImplementedError, /embedding_url/)
-    expect do
-      protocol.render_embedding_payload('text', model: 'x', dimensions: nil)
-    end.to raise_error(NotImplementedError, /render_embedding_payload/)
-    expect do
-      protocol.parse_embedding_response(nil, model: 'x', text: 'text')
-    end.to raise_error(NotImplementedError, /parse_embedding_response/)
-    expect { protocol.media_embedding_input('text', []) }.to raise_error(NotImplementedError, /media_embedding_input/)
+      protocol.render_embedding_payload('text', model: 'x', dimensions: 512)
+    end.to raise_error(ArgumentError, /dimensions/)
+    embedding = protocol.parse_embedding_response(embed_response, model: 'x', text: 'text')
+    expect(embedding.vectors).to eq([0.1, 0.2])
+    expect(embedding.model).to eq('x')
+    expect(protocol.media_embedding_input('text', [])).to eq({ text: 'text' })
   end
 
   it 'leaves every token-counting and tokenization seam unimplemented' do
@@ -238,10 +257,6 @@ RSpec.describe RubyLLM::Providers::OllamaNative do
   end
 
   it 'reports unsupported operations as RubyLLM::Error, not NotImplementedError' do
-    expect { protocol.list_models }.to raise_error(RubyLLM::Error, /doesn't support model listing/)
-    expect { protocol.embed('text', model: 'x', dimensions: nil) }.to raise_error(
-      RubyLLM::Error, /doesn't support embeddings/
-    )
     expect { protocol.count_tokens([], tools: {}) }.to raise_error(RubyLLM::Error, /doesn't support token counting/)
     expect { protocol.tokenize('text', model: 'x') }.to raise_error(RubyLLM::Error, /doesn't support text tokenization/)
     expect { protocol.compact([]) }.to raise_error(RubyLLM::Error, /doesn't support manual compaction/)

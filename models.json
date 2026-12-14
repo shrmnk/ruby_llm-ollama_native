@@ -1,0 +1,89 @@
+[
+  {
+    "id": "nomic-embed-text:latest",
+    "name": "nomic-embed-text:latest",
+    "provider": "ollama_native",
+    "family": "ollama",
+    "created_at": "2026-12-14 22:17:17 UTC",
+    "context_window": null,
+    "max_output_tokens": null,
+    "knowledge_cutoff": null,
+    "modalities": {
+      "input": [
+        "text"
+      ],
+      "output": [
+        "embeddings"
+      ]
+    },
+    "capabilities": [],
+    "pricing": {},
+    "metadata": {
+      "size": 274302450,
+      "digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "details": {
+        "parent_model": "",
+        "format": "gguf",
+        "family": "nomic-bert",
+        "families": [
+          "nomic-bert"
+        ],
+        "parameter_size": "137M",
+        "quantization_level": "F16",
+        "context_length": 2048,
+        "embedding_length": 768,
+        "runner": "ggml"
+      },
+      "thinking": null,
+      "context_length": 2048
+    }
+  },
+  {
+    "id": "gemma4:12b-mlx",
+    "name": "gemma4:12b-mlx",
+    "provider": "ollama_native",
+    "family": "ollama",
+    "created_at": "2026-12-11 09:09:18 UTC",
+    "context_window": null,
+    "max_output_tokens": null,
+    "knowledge_cutoff": null,
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "capabilities": [
+      "streaming",
+      "structured_output",
+      "function_calling",
+      "vision",
+      "reasoning"
+    ],
+    "pricing": {},
+    "metadata": {
+      "size": 7714091504,
+      "digest": "ded7a27350032202d9e9b2a6071e8aa89959ab156771b5228f30863c741c4970",
+      "details": {
+        "parent_model": "",
+        "format": "safetensors",
+        "family": "",
+        "families": null,
+        "parameter_size": "",
+        "quantization_level": "",
+        "runner": "mlx"
+      },
+      "thinking": {
+        "values": [
+          false,
+          true
+        ],
+        "default": true
+      },
+      "context_length": 262144
+    }
+  }
+]
