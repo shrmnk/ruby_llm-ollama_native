@@ -118,24 +118,30 @@ RSpec.describe RubyLLM::Providers::OllamaNative do
     expect { protocol.media_embedding_input('text', []) }.to raise_error(NotImplementedError, /media_embedding_input/)
   end
 
-  it 'leaves every media, token-counting, and tokenization seam unimplemented' do
-    expect { protocol.render_role(:user) }.to raise_error(NotImplementedError, /render_role/)
-    expect { protocol.render_message(nil) }.to raise_error(NotImplementedError, /render_message/)
-    expect { protocol.render_content(nil) }.to raise_error(NotImplementedError, /render_content/)
-    expect { protocol.count_tokens_url }.to raise_error(NotImplementedError, /count_tokens_url/)
+  it 'implements the media seams and leaves token counting/tokenization explicitly unsupported (Slice 5)' do
+    message = RubyLLM::Message.new(role: :user, content: 'fake prompt')
+
+    expect(protocol.render_role(:user)).to eq('user')
+    expect(protocol.render_message(message)).to eq({ role: 'user', content: 'fake prompt' })
+    expect(protocol.render_content(nil)).to eq('')
+    expect { protocol.count_tokens_url }.to raise_error(
+      RubyLLM::Error, /doesn't support token counting/
+    )
     expect do
       protocol.render_count_tokens_payload([], tools: {}, model: nil)
-    end.to raise_error(NotImplementedError, /render_count_tokens_payload/)
+    end.to raise_error(RubyLLM::Error, /doesn't support token counting/)
     expect { protocol.parse_count_tokens_response(nil) }.to raise_error(
-      NotImplementedError, /parse_count_tokens_response/
+      RubyLLM::Error, /doesn't support token counting/
     )
-    expect { protocol.tokenization_url }.to raise_error(NotImplementedError, /tokenization_url/)
+    expect { protocol.tokenization_url }.to raise_error(
+      RubyLLM::Error, /doesn't support text tokenization/
+    )
     expect do
       protocol.render_tokenization_payload('text', model: 'x')
-    end.to raise_error(NotImplementedError, /render_tokenization_payload/)
+    end.to raise_error(RubyLLM::Error, /doesn't support text tokenization/)
     expect do
       protocol.parse_tokenization_response(nil, model: 'x')
-    end.to raise_error(NotImplementedError, /parse_tokenization_response/)
+    end.to raise_error(RubyLLM::Error, /doesn't support text tokenization/)
   end
 
   it 'reports unsupported operations as RubyLLM::Error, not NotImplementedError' do
