@@ -70,14 +70,50 @@ RSpec.describe RubyLLM::Providers::OllamaNative do
     expect(described_class::Native.ancestors).not_to include(RubyLLM::Protocols::ChatCompletions)
   end
 
-  it 'leaves every chat seam unimplemented' do
-    expect { protocol.completion_url }.to raise_error(NotImplementedError, /completion_url/)
-    expect do
-      protocol.render_payload([], tools: {}, temperature: nil, model: nil)
-    end.to raise_error(NotImplementedError, /render_payload/)
-    expect { protocol.parse_completion_body({}, raw: nil) }.to raise_error(NotImplementedError, /parse_completion_body/)
-    expect { protocol.parse_completion_usage({}) }.to raise_error(NotImplementedError, /parse_completion_usage/)
-    expect { protocol.normalize_finish_reason('stop') }.to raise_error(NotImplementedError, /normalize_finish_reason/)
+  it 'implements the chat seams' do
+    model = double(id: 'gemma4:12b-mlx')
+    body = {
+      'model' => 'gemma4:12b-mlx',
+      'message' => { 'role' => 'assistant', 'content' => '4', 'thinking' => 'Fake reasoning.' },
+      'done' => true,
+      'done_reason' => 'stop',
+      'prompt_eval_count' => 38,
+      'eval_count' => 49
+    }
+
+    expect(protocol.completion_url).to eq('api/chat')
+    expect(protocol.render_role(:system)).to eq('system')
+    expect(protocol.render_content(nil)).to eq('')
+    expect(
+      protocol.render_payload(
+        [RubyLLM::Message.new(role: :user, content: "What's 2 + 2?")],
+        tools: {}, temperature: nil, model: model
+      )
+    ).to eq(
+      model: 'gemma4:12b-mlx',
+      messages: [{ role: 'user', content: "What's 2 + 2?" }],
+      stream: false
+    )
+
+    message = protocol.parse_completion_body(body, raw: nil)
+    expect(message.role).to eq(:assistant)
+    expect(message.content).to eq('4')
+    expect(message.thinking.text).to eq('Fake reasoning.')
+    expect(message.finish_reason).to eq(:stop)
+    expect(message.tokens.input).to eq(38)
+    expect(message.tokens.output).to eq(49)
+
+    expect(protocol.parse_completion_usage(body)).to eq(
+      input_tokens: 38,
+      output_tokens: 49,
+      cache_read_tokens: nil,
+      cache_write_tokens: nil,
+      thinking_tokens: nil,
+      server_tool_use: {},
+      reported_cost: nil
+    )
+    expect(protocol.normalize_finish_reason('stop')).to eq(:stop)
+    expect(protocol.normalize_finish_reason(nil)).to be_nil
   end
 
   it 'leaves every streaming and thinking seam unimplemented' do
@@ -118,10 +154,7 @@ RSpec.describe RubyLLM::Providers::OllamaNative do
     expect { protocol.media_embedding_input('text', []) }.to raise_error(NotImplementedError, /media_embedding_input/)
   end
 
-  it 'leaves every media, token-counting, and tokenization seam unimplemented' do
-    expect { protocol.render_role(:user) }.to raise_error(NotImplementedError, /render_role/)
-    expect { protocol.render_message(nil) }.to raise_error(NotImplementedError, /render_message/)
-    expect { protocol.render_content(nil) }.to raise_error(NotImplementedError, /render_content/)
+  it 'leaves every token-counting and tokenization seam unimplemented' do
     expect { protocol.count_tokens_url }.to raise_error(NotImplementedError, /count_tokens_url/)
     expect do
       protocol.render_count_tokens_payload([], tools: {}, model: nil)
@@ -146,8 +179,6 @@ RSpec.describe RubyLLM::Providers::OllamaNative do
     expect { protocol.count_tokens([], tools: {}) }.to raise_error(RubyLLM::Error, /doesn't support token counting/)
     expect { protocol.tokenize('text', model: 'x') }.to raise_error(RubyLLM::Error, /doesn't support text tokenization/)
     expect { protocol.compact([]) }.to raise_error(RubyLLM::Error, /doesn't support manual compaction/)
-    expect { protocol.render([], tools: {}, temperature: nil) }.to raise_error(RubyLLM::Error, /doesn't support chat/)
-    expect { protocol.complete([], tools: {}, temperature: nil) }.to raise_error(RubyLLM::Error, /doesn't support chat/)
   end
 
   it 'freezes the Step 0 predicates, capability map, and rejected options' do
