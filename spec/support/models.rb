@@ -3,7 +3,7 @@
 # Remove chat-derived matrices the model does not support and add real ids for the empty operation matrices.
 # See RubyLLM's full live matrix and specs: https://github.com/crmne/ruby_llm/tree/main/spec
 PROVIDER = :ollama_native
-CHAT_MODELS = [].freeze
+CHAT_MODELS = [{ provider: :ollama_native, model: 'gemma4:12b-mlx' }].freeze
 TOOL_MODELS = CHAT_MODELS
 STRUCTURED_OUTPUT_MODELS = CHAT_MODELS
 

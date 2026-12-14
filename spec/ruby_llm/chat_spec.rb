@@ -7,17 +7,21 @@ RSpec.describe RubyLLM::Chat, :live do
 
   each_model(CHAT_MODELS) do |provider, model|
     it "#{provider}/#{model} can have a basic conversation" do
-      response = RubyLLM.chat(model: model, provider: provider, assume_model_exists: true).ask("What's 2 + 2?")
+      response = RubyLLM.chat(model: model, provider: provider, assume_model_exists: true)
+                        .with_temperature(0).ask("What's 2 + 2?")
 
       expect(response.content).to include('4')
       expect(response.role).to eq(:assistant)
+      expect(response.finish_reason).to eq(:stop)
+      expect(response.thinking&.text).to be_a(String)
+      expect(response.thinking&.text).not_to be_empty
       expect(response.tokens.input.to_i).to be_positive
       expect(response.tokens.output.to_i).to be_positive
     end
 
     it "#{provider}/#{model} returns the raw response" do
       response = RubyLLM.chat(model: model, provider: provider, assume_model_exists: true)
-                        .ask('What is the capital of France?')
+                        .with_temperature(0).ask('What is the capital of France?')
 
       expect(response.raw.status).to eq(200)
       expect(response.raw.headers).not_to be_empty
@@ -25,7 +29,7 @@ RSpec.describe RubyLLM::Chat, :live do
     end
 
     it "#{provider}/#{model} can handle a multi-turn conversation" do
-      chat = RubyLLM.chat(model: model, provider: provider, assume_model_exists: true)
+      chat = RubyLLM.chat(model: model, provider: provider, assume_model_exists: true).with_temperature(0)
 
       expect(chat.ask('Who created the programming language Ruby?').content).to match(/Matz|Matsumoto/i)
       expect(chat.ask('What year was Ruby first released?').content).to include('199')
