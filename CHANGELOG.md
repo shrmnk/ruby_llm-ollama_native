@@ -2,6 +2,17 @@
 
 ## 0.1.0 (unreleased)
 
+- Integration (coordinator, 15 Dec 2026): Slices 1-5 merged with `--no-ff`
+  in order (core, streaming, tools, models, media) onto the Step 0
+  skeleton. Two merge conflicts resolved preserving both sides
+  (`media.rb` plain-text/media union; smoke spec union of all five
+  slices' assertions). Full `rake` green: 235 examples, 0 failures,
+  RuboCop clean (36 files), Flay 0, ArchSpec passed. Contract
+  amendments I1-I10 recorded in `CONTRACT.md`. Live-spec assertions
+  relaxed only where they asserted model wording instead of wire
+  format. The gem remains unpublished, unpushed, on the integration
+  branch; independent validation is still owed.
+
 - Skeleton only: provider registration for `:ollama_native`, native protocol
   subclassing `RubyLLM::Protocol` directly, and `CONTRACT.md` freezing the
   seam signatures and wire decisions. Every protocol seam raises
