@@ -80,11 +80,50 @@ RSpec.describe RubyLLM::Providers::OllamaNative do
     expect { protocol.normalize_finish_reason('stop') }.to raise_error(NotImplementedError, /normalize_finish_reason/)
   end
 
-  it 'leaves every streaming and thinking seam unimplemented' do
-    expect { protocol.stream_url }.to raise_error(NotImplementedError, /stream_url/)
-    expect { protocol.build_chunk({}) }.to raise_error(NotImplementedError, /build_chunk/)
-    expect { protocol.stream_events('api/chat', {}, {}) }.to raise_error(NotImplementedError, /stream_events/)
-    expect { protocol.render_think(nil, model: nil) }.to raise_error(NotImplementedError, /render_think/)
+  it 'streams through the completion URL' do
+    allow(protocol).to receive(:completion_url).and_return('api/chat')
+
+    expect(protocol.stream_url).to eq('api/chat')
+  end
+
+  it 'builds chunks from NDJSON lines' do
+    allow(protocol).to receive_messages(
+      parse_completion_usage: {
+        input_tokens: nil, output_tokens: nil, cache_read_tokens: nil, cache_write_tokens: nil,
+        thinking_tokens: nil, server_tool_use: {}, reported_cost: nil
+      },
+      normalize_finish_reason: nil
+    )
+
+    chunk = protocol.build_chunk(
+      'model' => 'gemma4:12b-mlx',
+      'message' => { 'content' => 'One', 'thinking' => 'reason' },
+      'done' => false
+    )
+
+    expect(chunk).to be_a(RubyLLM::Chunk)
+    expect(chunk.content).to eq('One')
+    expect(chunk.thinking.text).to eq('reason')
+  end
+
+  it 'reads NDJSON lines as stream events' do
+    stub_request(:post, 'http://localhost:11434/api/chat')
+      .to_return(status: 200, headers: { 'Content-Type' => 'application/x-ndjson' },
+                 body: "{\"model\":\"gemma4:12b-mlx\",\"message\":{\"content\":\"One\"},\"done\":false}\n")
+
+    events = []
+    protocol.stream_events('api/chat', { 'model' => 'gemma4:12b-mlx' }) { |event| events << event }
+
+    expect(events).to eq([{ 'model' => 'gemma4:12b-mlx', 'message' => { 'content' => 'One' }, 'done' => false }])
+  end
+
+  it 'maps thinking configs to the native think field' do
+    expect(protocol.render_think(nil, model: nil)).to be_nil
+    expect(protocol.render_think(RubyLLM::Thinking::Config.new(enabled: false), model: nil)).to be(false)
+    expect(protocol.render_think(RubyLLM::Thinking::Config.new(effort: :high), model: nil)).to eq('high')
+    expect do
+      protocol.render_think(RubyLLM::Thinking::Config.new(budget: 100), model: nil)
+    end.to raise_error(ArgumentError, 'Ollama has no thinking budget; use effort:')
   end
 
   it 'leaves every tool and structured-output seam unimplemented' do
