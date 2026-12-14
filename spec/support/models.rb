@@ -7,7 +7,7 @@ CHAT_MODELS = [].freeze
 TOOL_MODELS = CHAT_MODELS
 STRUCTURED_OUTPUT_MODELS = CHAT_MODELS
 
-EMBEDDING_MODELS = [].freeze
+EMBEDDING_MODELS = [{ provider: :ollama_native, model: 'nomic-embed-text' }].freeze
 IMAGE_GENERATION_MODELS = [].freeze
 SPEECH_MODELS = [].freeze
 VIDEO_GENERATION_MODELS = [].freeze
