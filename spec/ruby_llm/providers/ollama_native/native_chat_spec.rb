@@ -406,8 +406,8 @@ RSpec.describe RubyLLM::Providers::OllamaNative::Native do
     end
 
     it 'inlines text attachments after the message text, in order' do
-      first = double(type: :text, content: 'First file.')
-      second = double(type: :text, content: 'Second file.')
+      first = double(type: :text, content: 'First file.', for_llm: 'First file.')
+      second = double(type: :text, content: 'Second file.', for_llm: 'Second file.')
       user = double(role: :user, content: 'Read these:', attachments: [first, second],
                     tool_result?: false, tool_call?: false)
 

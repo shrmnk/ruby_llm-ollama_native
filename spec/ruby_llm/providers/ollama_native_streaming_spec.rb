@@ -9,9 +9,11 @@ require 'spec_helper'
 # to Slice 1's parse_completion_usage / normalize_finish_reason (CONTRACT.md
 # sections 2.3 and 3.3), which are still stubs in this worktree. The
 # stand-ins below implement those two frozen mappings verbatim so the
-# streaming plumbing can be proven in isolation; delete them when Slice 1
-# lands and let the real seams run. Slice 3's parse_tool_calls is stubbed
-# per example for the same reason.
+# streaming plumbing can be proven in isolation. Slice 1 has landed
+# at integration; the stand-ins are retained as labelled isolation
+# aids (the real seams are proven by Slice 1's specs and the live
+# streaming spec). Slice 3's parse_tool_calls is stubbed per example
+# for the same reason.
 RSpec.describe RubyLLM::Providers::OllamaNative::Native do
   let(:protocol) { described_class.new(provider) }
 

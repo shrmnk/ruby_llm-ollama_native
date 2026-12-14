@@ -1333,3 +1333,66 @@ frozen decision:
   (`-c commit.gpgsign=false`) containing scaffold + contract +
   skeleton. No push anywhere. The final RSpec and RuboCop results,
   the PT end time, and the commit hash are in the Step 0 report.
+
+## Integration amendments (coordinator, 15 Dec 2026, integration branch)
+
+Frozen decisions above are unchanged except as recorded here. Nothing
+below silently rewrites a frozen wire shape.
+
+- **I1 — Media ownership split (Slice 1 / Slice 5).** Section 1 assigned
+  `render_role`/`render_message`/`render_content` to Slice 5, but plain
+  chat could not render without the plain-text subset, and the frozen
+  include order (Chat before Media) shadows Chat-module definitions.
+  Slice 1 implemented only the plain-text subset in `media.rb`; Slice 5
+  owns the full file at integration (Slice 5's version, including
+  `Attachment#for_llm` text inlining and the `nil` tool-result case).
+  Slice 1's spec doubles were updated at integration to stub `for_llm`,
+  matching the real `Attachment` API.
+- **I2 — Dimensions contradiction (Slice 4 probe).** Section 3.10 froze
+  "dimensions has no native parameter, model-fixed". Live probes on
+  Ollama 0.40.21 + `nomic-embed-text` contradict it: `dimensions: 512`
+  returned 512-float vectors, `dimensions: 256` returned 256-float
+  vectors. `render_embedding_payload` still raises the frozen
+  `ArgumentError` (with a `NOTE:` comment recording the probe), and no
+  dimensions support is implemented or documented. Dimensions support
+  needs a further amendment before it is built.
+- **I3 — Spec-file naming tension.** Section 1 froze flat spec names
+  (`ollama_native_media_spec.rb`, etc.) but the generator's
+  `RSpec/SpecFilePathFormat` expects nested paths for `Native`
+  describes. The frozen names were kept with scoped, documented
+  disables. Slice 1's spec uses the nested path. Do not rename without
+  amending this section.
+- **I4 — Stand-ins retained.** Slice 2's `install_slice1_standins` and
+  Slice 3's stubbed-HTTP cross-slice fakes are retained, labelled, at
+  integration. The real seams are proven by their own slices' specs and
+  by the live specs; the stand-ins only isolate streaming/tool-parse
+  plumbing in unit specs.
+- **I5 — `with_thinking(false)` at the chat layer.** At the protocol /
+  daemon level, `think: false` returns no thinking field (Slice 2 probe,
+  Q10 answered there). At the chat layer, `with_thinking(false)` raises
+  `ArgumentError` because the model registry has no off control for
+  this provider/model (`thinking_off_control` is not implemented and is
+  not in this contract). No live `with_thinking(false)` example is
+  claimed. Fixing it needs a contract amendment (reasoning metadata
+  from Slice 4 and/or a provider override).
+- **I6 — Malformed NDJSON (Slice 2 choice, spec-covered).** A complete
+  non-object JSON line is logged and skipped (mirrors base SSE
+  handling); an unparseable complete line raises `RubyLLM::Error`.
+- **I7 — Stream-key precedence (Slice 3 choice, spec-covered).** A
+  tool call carrying both `function.index` and a top-level `index`
+  resolves `function.index` first, then top-level `index`, then `id`.
+- **I8 — Scaffold specs retained.** The scaffold image/speech/video/
+  moderation/rerank live specs (0 examples, empty matrices) were NOT
+  deleted at integration. They are harmless and deleting them is
+  deferred; they must not be cited as coverage.
+- **I9 — Provider-tools chat-level check unverified.** `server_tool_aliases`
+  is `nil` (asserted). No spec exercises the chat layer requesting a
+  server tool, so the chat-level raise is unproven. See
+  `docs/coverage.md`.
+- **I10 — Live-spec assertion scope.** Two live assertions were
+  relaxed at integration because they asserted model wording, not wire
+  format: the schema spec no longer asserts an exact `name` value, and
+  the tools spec no longer asserts the model quotes the stub's exact
+  temperature/coordinate types. The wire-format assertions (exact
+  keys, integer type, tool-call Hash arguments, tool-result round
+  trip) are unchanged and are the proof claimed.

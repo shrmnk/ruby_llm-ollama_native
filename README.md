@@ -1,13 +1,27 @@
 # ruby_llm-ollama_native
 
-RubyLLM provider gem for OllamaNative: Ollama's native `/api` surface, with
-no `/v1` OpenAI-compatible dialect. Status: skeleton only. The native
-protocol is unimplemented; every seam raises `NotImplementedError`. Do not
-use this gem for chat, embeddings, or model listing yet.
+A RubyLLM provider gem for Ollama's native `/api` surface — the bare-origin
+HTTP API a local Ollama daemon serves — with no OpenAI-compatible dialect
+and no fallback to one. It speaks only the native wire format: plain-string
+message content, base64 images in a message `images` array, NDJSON streaming,
+and flat usage counters. It never contacts Ollama Cloud.
 
-The build contract — file ownership, frozen seam signatures, wire decisions,
-unsupported operations, and open questions — is `CONTRACT.md`. Read it before
-changing any protocol code.
+Status: **in development, unreleased.** The build contract in
+[`CONTRACT.md`](CONTRACT.md) is frozen and is the single source of truth
+for seam signatures, wire decisions, and unsupported operations. This
+branch (`feature/ollama-native-media`, Slice 5) lands media rendering, the
+token-counting/tokenization decision, and the explicitly-unsupported
+declarations. Chat, streaming, tools, model listing, and embeddings land
+with their owning slices; until they do, calling them raises
+`RubyLLM::Error` through the base unsupported-operations path. See
+[`docs/coverage.md`](docs/coverage.md) for exactly what is proven, what is
+pending, and what is explicitly unsupported.
+
+This gem targets RubyLLM `~> 2.2` and Ruby `>= 3.2`. It is a community
+provider gem: it is not part of RubyLLM core, and no push, publish, pull
+request, or maintainer contact is authorised yet. The gemspec still
+carries the generator's author/homepage placeholders; they must be
+replaced before any publish.
 
 ## Installation
 
@@ -17,7 +31,17 @@ Add this line to your application's Gemfile:
 gem 'ruby_llm-ollama_native', require: 'ruby_llm/providers/ollama_native'
 ```
 
-This gem targets RubyLLM `~> 2.2`.
+And then run:
+
+```sh
+bundle install
+```
+
+Or install it directly:
+
+```sh
+gem install ruby_llm-ollama_native
+```
 
 ## Configuration
 
@@ -31,19 +55,228 @@ RubyLLM.configure do |config|
 end
 ```
 
-The base must be the bare Ollama origin, with no `/v1` suffix. A base ending
-in `/v1` is rejected. The provider is local-only: it assumes model ids exist
-(`assume_models_exist?` is `true`) because the catalog is dynamic, read from
-the daemon's `/api/tags` and `/api/show` endpoints.
+The base must be the **bare Ollama origin** — no path suffix. A base ending
+in `/v1` is rejected with a `ConfigurationError`: that base belongs to the
+separate `:ollama` provider, and this gem never reinterprets it as native.
+There is no implicit default base; an unset base raises at provider
+construction. The provider is local-only (`local?` is `true`) and assumes
+model ids exist (`assume_models_exist?` is `true`), because the catalog is
+dynamic — only models pulled into the local daemon exist. Full detail,
+including provider options, is in
+[`docs/configuration.md`](docs/configuration.md).
+
+## Usage
+
+Registering the gem makes `:ollama_native` available as a provider slug
+alongside RubyLLM's built-in providers. Pick it per chat (or per call):
+
+```ruby
+chat = RubyLLM.chat(model: 'gemma4:12b-mlx', provider: :ollama_native, assume_model_exists: true)
+response = chat.ask("What's 2 + 2?")
+response.content # => "4"
+```
+
+All examples below use fake prompts and the locally pulled
+`gemma4:12b-mlx` model. Examples marked with a slice note need that
+slice's code, which lands separately; they are shown here so the
+integrated gem's surface is documented in one place. Do not rely on a
+marked example until its slice has landed and the integrated suite is
+green.
+
+### Chat
+
+Slice 1. Plain text in, plain text out; usage comes from the native flat
+counters (`prompt_eval_count` / `eval_count`).
+
+```ruby
+chat = RubyLLM.chat(model: 'gemma4:12b-mlx', provider: :ollama_native, assume_model_exists: true)
+chat.ask('Who created the programming language Ruby?')
+chat.ask('What year was Ruby first released?')
+```
+
+### Streaming
+
+Slice 2. Streaming is NDJSON, not server-sent events: one JSON object per
+line, thinking fragments first, the final line carrying the usage
+counters. The block receives a `RubyLLM::Chunk` per line and the call
+still returns the accumulated message.
+
+```ruby
+chunks = []
+chat = RubyLLM.chat(model: 'gemma4:12b-mlx', provider: :ollama_native, assume_model_exists: true)
+response = chat.ask('Count from 1 to 3') { |chunk| chunks << chunk }
+```
+
+### Tools
+
+Slice 3. Tool definitions use the function shape, and tool arguments
+arrive as parsed objects, not JSON strings. Tool results are `role:
+"tool"` messages with string content and no `tool_call_id`.
+
+```ruby
+class FakeWeather < RubyLLM::Tool
+  description 'Gets current weather for a location'
+  parameter :latitude, description: 'Latitude'
+  parameter :longitude, description: 'Longitude'
+
+  def execute(latitude:, longitude:)
+    "Current weather at #{latitude}, #{longitude}: 15°C, Wind: 10 km/h"
+  end
+end
+
+chat = RubyLLM.chat(model: 'gemma4:12b-mlx', provider: :ollama_native, assume_model_exists: true)
+             .with_tools(FakeWeather)
+chat.ask("What's the weather in Berlin? Use 52.5200, 13.4050.")
+```
+
+There is no `tool_choice` field and no parallel-call restriction on the
+native surface: asking for `choice: :none` / `:required` or `calls: :one`
+raises `ArgumentError` instead of being silently ignored.
+
+### Thinking
+
+Slice 2. Thinking is a first-class native field (`think` on the request,
+`message.thinking` on the response), not tag-splitting. For
+`gemma4:12b-mlx` thinking defaults on; turn it off per chat with:
+
+```ruby
+chat = RubyLLM.chat(model: 'gemma4:12b-mlx', provider: :ollama_native, assume_model_exists: true)
+             .with_thinking(false)
+```
+
+Effort levels are model-defined strings discovered via `/api/show`
+(Slice 4); only boolean thinking values are proven for
+`gemma4:12b-mlx`, so do not assume a string level works on it. A thinking
+budget is not a native concept and raises
+`ArgumentError, 'Ollama has no thinking budget; use effort:'`.
+
+### Structured output
+
+Slice 3. A schema becomes the native bare `format` field — no
+`response_format` envelope, no `json_schema` wrapper, no `strict` flag.
+Whether the daemon enforces the schema or merely guides generation is
+unproven (one conforming sample); do not assume strict-mode equivalence
+with OpenAI.
+
+```ruby
+person_schema = {
+  type: 'object',
+  properties: { name: { type: 'string' }, age: { type: 'integer' } },
+  required: %w[name age],
+  additionalProperties: false
+}
+
+response = RubyLLM.chat(model: 'gemma4:12b-mlx', provider: :ollama_native, assume_model_exists: true)
+                  .with_schema(person_schema)
+                  .ask('Generate a person named John who is 30 years old')
+response.parsed # => {"name" => "John", "age" => 30}
+```
+
+### Images
+
+Slice 5 (landed on this branch). Images travel as base64 strings in the
+message `images` array, on a vision-capable model. Attach with `with:`:
+
+```ruby
+chat = RubyLLM.chat(model: 'gemma4:12b-mlx', provider: :ollama_native, assume_model_exists: true)
+chat.ask('What colour is the single pixel in the attached image?', with: 'path/to/fake-image.png')
+```
+
+Text attachments are inlined into the message text after the prompt,
+separated by a blank line. Audio attachments are **not** supported: the
+native audio shape is unproven (see below), and `supported_attachment?`
+returns `false` for `:audio`, so the chat's unsupported-attachment
+handling applies. No video, document, or PDF rendering exists.
+
+### Embeddings
+
+Slice 4. Endpoint `POST api/embed` with `{model:, input:}`. Passing `dimensions:` raises `ArgumentError` in this build, and
+`task_type:` / `title:` are rejected before the protocol runs. The
+success shape is proven live with `nomic-embed-text` (768-float
+vectors, input order preserved). Note: a live probe showed the
+daemon honours `dimensions` (512 requested returned 512 floats),
+so dimensions support is intentionally withheld pending a
+contract amendment, not because the daemon ignores the field.
+
+```ruby
+embedding = RubyLLM.embed(
+  "Ruby is a programmer's best friend",
+  model: 'fake-embed-model', provider: :ollama_native, assume_model_exists: true
+)
+embedding.vectors # => [...]
+```
+
+### Model listing
+
+Slice 4. The catalog is read live from `GET api/tags` plus one
+`POST api/show` per model; there is no registry file to consult first.
+A `show` failure for one model yields no capabilities for that model
+rather than failing the whole listing.
+
+## Token counting and tokenization: explicitly unsupported
+
+There is **no** tokenize or token-count endpoint on Ollama's native
+`/api` surface. Slice 5 probed nine candidates against Ollama 0.40.21
+(`GET`/`POST /api/tokenize`, `/api/tokenization`, `/api/count_tokens`,
+`/api/tokens`, `/api/encode`) — every one returned HTTP 404
+`404 page not found`. `count_tokens` and `tokenize` therefore raise
+`RubyLLM::Error` (`OllamaNative doesn't support token counting` /
+`... doesn't support text tokenization`) with the probe evidence in the
+message. Token counts are never estimated client-side, and `count_tokens`
+must never be faked from a previous call's `prompt_eval_count`. If a
+later Ollama release adds a native endpoint, it lands by contract
+amendment. See [`docs/coverage.md`](docs/coverage.md) for the full
+probe record.
+
+## Unsupported operations
+
+The following have no native endpoint and fail loudly as
+`RubyLLM::Error` (or `UnsupportedServerToolError` for provider tools),
+never by falling back to another dialect:
+
+manual compaction, judging (SystemOne), speech generation, transcription,
+image generation, video generation, moderation, reranking, OCR, explicit
+content caching, batches, and file uploads. Provider (server) tools are
+not supported: `server_tool_aliases` is `nil`. The full list, with the
+exact error for each call path, is in
+[`docs/coverage.md`](docs/coverage.md). Operations that stay on the
+OpenAI-compatible dialect under the separate `:ollama` provider —
+compaction, judging, and speech — stay there; this gem does not offer
+them.
+
+## Provider options
+
+Native sampling, residency, and logging controls travel through
+`with_provider_options`, nested exactly as the native payload nests them
+(see [`docs/configuration.md`](docs/configuration.md)):
+
+```ruby
+chat.with_provider_options(
+  options: { num_ctx: 4096, temperature: 0, num_predict: 64 },
+  keep_alive: '5m'
+)
+```
+
+`options` keys are accepted by the daemon without error; acceptance is
+not proof a key took effect — `num_ctx` in particular has no echo field
+and its effect is unproven. Never pass `think:` through provider
+options; thinking goes through `with_thinking` only.
 
 ## Development
 
 ```sh
 bundle install
+bundle exec rake # RuboCop, Flay, ArchSpec, specs
 bundle exec rspec
 ```
 
 Live specs run against a local Ollama daemon only
 (`http://127.0.0.1:11434`), with fake prompts and models already pulled.
-Pull no models for this gem's specs, use no real keys, and make no network
-calls beyond localhost. See `CONTRACT.md` section 5 for the spec conventions.
+Pull no models for this gem's specs, use no real keys, and make no
+network calls beyond localhost. See `CONTRACT.md` section 5 for the spec
+conventions, and [`docs/coverage.md`](docs/coverage.md) for what each
+slice still owes.
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).

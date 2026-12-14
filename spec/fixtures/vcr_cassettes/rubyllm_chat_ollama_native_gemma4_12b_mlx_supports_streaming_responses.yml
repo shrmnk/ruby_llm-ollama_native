@@ -1,0 +1,61 @@
+---
+http_interactions:
+- request:
+    method: post
+    uri: http://localhost:11434/api/chat
+    body:
+      encoding: UTF-8
+      string: '{"model":"gemma4:12b-mlx","messages":[{"role":"user","content":"Count
+        from 1 to 3"}],"stream":true}'
+    headers:
+      User-Agent:
+      - Faraday v2.16.0
+      Authorization:
+      - Bearer <AUTH_TOKEN>
+      Content-Type:
+      - application/json
+      Accept-Encoding:
+      - gzip;q=1.0,deflate;q=0.6,identity;q=0.3
+      Accept:
+      - "*/*"
+  response:
+    status:
+      code: 200
+      message: OK
+    headers:
+      Content-Type:
+      - application/x-ndjson
+      Date:
+      - Mon, 14 Dec 2026 22:36:32 GMT
+      Transfer-Encoding:
+      - chunked
+    body:
+      encoding: UTF-8
+      string: |
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:32.981393Z","message":{"role":"assistant","content":"","thinking":"The"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.089259Z","message":{"role":"assistant","content":"","thinking":" user"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.089266Z","message":{"role":"assistant","content":"","thinking":" wants"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.089296Z","message":{"role":"assistant","content":"","thinking":" me"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.089298Z","message":{"role":"assistant","content":"","thinking":" to"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.204154Z","message":{"role":"assistant","content":"","thinking":" count"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.204164Z","message":{"role":"assistant","content":"","thinking":" from"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.204206Z","message":{"role":"assistant","content":"","thinking":" 1"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.312208Z","message":{"role":"assistant","content":"","thinking":" to"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.312221Z","message":{"role":"assistant","content":"","thinking":" 3"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.312242Z","message":{"role":"assistant","content":"","thinking":"."},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.524501Z","message":{"role":"assistant","content":"","thinking":"\n1"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.52451Z","message":{"role":"assistant","content":"","thinking":","},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.524544Z","message":{"role":"assistant","content":"","thinking":" 2"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.629626Z","message":{"role":"assistant","content":"","thinking":","},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.629634Z","message":{"role":"assistant","content":"","thinking":" 3"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.629655Z","message":{"role":"assistant","content":"","thinking":"."},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.833804Z","message":{"role":"assistant","content":"1"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.833811Z","message":{"role":"assistant","content":","},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.833835Z","message":{"role":"assistant","content":" "},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.833839Z","message":{"role":"assistant","content":"2"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.935302Z","message":{"role":"assistant","content":","},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.935307Z","message":{"role":"assistant","content":" "},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.935333Z","message":{"role":"assistant","content":"3"},"done":false}
+        {"model":"gemma4:12b-mlx","created_at":"2026-12-14T22:36:33.935337Z","message":{"role":"assistant","content":""},"done":true,"done_reason":"stop","total_duration":1177275500,"load_duration":497250,"prompt_eval_count":23,"prompt_eval_cached_count":11,"prompt_eval_duration":110304833,"eval_count":33,"eval_duration":1059791458}
+  recorded_at: Mon, 14 Dec 2026 22:36:33 GMT
+recorded_with: VCR 6.4.1
