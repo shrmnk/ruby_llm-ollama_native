@@ -25,6 +25,13 @@ RSpec.describe RubyLLM::Chat, :live do
 
       expect(response.content).to be_a(String)
       expect(response.parsed).to include('name' => 'John', 'age' => 30)
+
+      # The bare native format field (CONTRACT.md section 3.6) returns
+      # JSON with exactly the schema's keys. Strictness is unproven
+      # (CONTRACT.md section 6.5): this asserts one conforming sample
+      # only, never that non-conforming output would be rejected.
+      expect(response.parsed.keys).to contain_exactly('name', 'age')
+      expect(response.parsed['age']).to be_a(Integer)
     end
   end
 end

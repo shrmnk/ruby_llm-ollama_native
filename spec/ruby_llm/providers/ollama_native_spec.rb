@@ -162,19 +162,46 @@ RSpec.describe RubyLLM::Providers::OllamaNative do
     end.to raise_error(ArgumentError, 'Ollama has no thinking budget; use effort:')
   end
 
-  it 'leaves every tool and structured-output seam unimplemented' do
-    expect { protocol.tool_for(nil) }.to raise_error(NotImplementedError, /tool_for/)
-    expect { protocol.render_tool_calls(nil) }.to raise_error(NotImplementedError, /render_tool_calls/)
-    expect { protocol.parse_tool_calls(nil) }.to raise_error(NotImplementedError, /parse_tool_calls/)
-    expect do
-      protocol.parse_tool_call({}, parse_arguments: true, response: nil, finish_reason: nil)
-    end.to raise_error(NotImplementedError, /parse_tool_call/)
-    expect { protocol.build_tool_choice(:required) }.to raise_error(NotImplementedError, /build_tool_choice/)
-    expect do
-      protocol.render_tool_approval_response(nil, approved: true)
-    end.to raise_error(NotImplementedError, /render_tool_approval_response/)
-    expect { protocol.validate_tool_prefs!({}) }.to raise_error(NotImplementedError, /validate_tool_prefs!/)
-    expect { protocol.render_schema(nil) }.to raise_error(NotImplementedError, /render_schema/)
+  it 'implements every tool and structured-output seam' do
+    tool = Class.new(RubyLLM::Tool) do
+      description 'Gets fake weather'
+      parameter :town, description: 'Town name'
+
+      def execute(town:)
+        "sunny in #{town}"
+      end
+    end.new
+    call = RubyLLM::ToolCall.new(name: 'fake_tool', provider_call_id: 'call_1',
+                                 arguments: { 'town' => 'Faketown' })
+    wire_call = {
+      'id' => 'call_1',
+      'function' => { 'index' => 0, 'name' => 'fake_tool', 'arguments' => { 'town' => 'Faketown' } }
+    }
+
+    expect(protocol.tool_for(tool)[:function][:parameters]).to eq(tool.parameters_schema)
+    expect(protocol.render_tool_calls([call]).first.dig(:function, :arguments)).to eq(
+      'town' => 'Faketown'
+    )
+    expect(protocol.parse_tool_calls([wire_call])['call_1'].arguments).to eq('town' => 'Faketown')
+    parsed = protocol.parse_tool_call(
+      wire_call, parse_arguments: true, response: nil, finish_reason: nil
+    )
+    expect(parsed.name).to eq('fake_tool')
+    expect(protocol.build_tool_choice(:auto)).to be_nil
+    expect { protocol.build_tool_choice(:required) }.to raise_error(
+      ArgumentError, /does not support tool_choice/
+    )
+    expect(protocol.render_tool_approval_response(call, approved: true)).to eq(
+      role: 'tool', content: 'Approved'
+    )
+    expect(protocol.validate_tool_prefs!({ choice: :auto, calls: :many })).to be_nil
+    expect { protocol.validate_tool_prefs!({ choice: :none }) }.to raise_error(
+      ArgumentError, /does not support tool_choice/
+    )
+    expect(protocol.render_schema(nil)).to be_nil
+    expect(protocol.render_schema({ name: 'r', schema: { type: 'object' }, strict: true })).to eq(
+      type: 'object'
+    )
   end
 
   it 'leaves every model and embedding seam unimplemented' do
