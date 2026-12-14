@@ -1,0 +1,15 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'bundler/setup'
+require 'dotenv/load'
+require 'ruby_llm/providers/ollama_native'
+
+require 'irb'
+
+RubyLLM.configure do |config|
+  config.ollama_native_api_key = ENV.fetch('OLLAMA_NATIVE_API_KEY', nil)
+  config.ollama_native_api_base = ENV.fetch('OLLAMA_NATIVE_API_BASE', 'http://localhost:11434')
+end
+
+IRB.start(__FILE__)
