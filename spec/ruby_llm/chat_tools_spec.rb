@@ -25,6 +25,16 @@ RSpec.describe RubyLLM::Chat, :live do
       expect(response.content).to include('15')
       expect(response.content).to include('10')
       expect(chat.messages.any?(&:tool_call?)).to be(true)
+
+      # Both legs of the round trip: a call was made and its result was
+      # consumed. Native arguments arrive as a parsed object (CONTRACT.md
+      # section 3.6), never as a JSON string.
+      tool_call = chat.messages.select(&:tool_call?).flat_map { |message| message.tool_calls.values }.first
+      expect(tool_call).not_to be_nil
+      expect(tool_call.arguments).to be_a(Hash)
+      expect(tool_call.arguments.keys.map(&:to_s)).to include('latitude', 'longitude')
+      expect(tool_call.arguments.values).to all(be_a(Numeric))
+      expect(chat.messages.any?(&:tool_result?)).to be(true)
     end
   end
 end
