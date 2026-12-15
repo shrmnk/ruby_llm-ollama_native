@@ -22,8 +22,8 @@ Benchmarks must be re-run on the fixed head before any performance
 claim, and RubyGems publishing has not happened.
 
 This gem targets RubyLLM `~> 2.2` and Ruby `>= 3.2`. It is a community
-provider gem: it is not part of RubyLLM core, and no RubyGems publish, pull
-request, or maintainer contact has happened. The gemspec now carries
+provider gem: it is not part of RubyLLM core, and no RubyGems publish or
+pull request to RubyLLM core has happened. The gemspec now carries
 the author name, the GitHub no-reply email, and the public repo
 homepage.
 
@@ -284,6 +284,14 @@ Pull no models for this gem's specs, use no real keys, and make no
 network calls beyond localhost. See `CONTRACT.md` section 5 for the spec
 conventions, and [`docs/coverage.md`](docs/coverage.md) for what each
 slice still owes.
+
+## Maintainer
+
+The maintainer is Sherman K. Please report bugs, ask questions, and make
+requests via GitHub Issues at
+https://github.com/shrmnk/ruby_llm-ollama_native/issues. Do not email
+the maintainer — the gemspec address (`shrmnk@users.noreply.github.com`)
+cannot receive mail.
 
 ## License
 
