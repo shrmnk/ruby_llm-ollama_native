@@ -3,10 +3,10 @@
 Runnable sketches for the integrated gem, using fake prompts and the
 locally pulled `gemma4:12b-mlx` model. Every example assumes the
 configuration in the README (bare-origin base, local daemon). Examples
-are labelled with the slice that owns the code they exercise: only the
-Slice 5 media-rendering examples exercise code that exists on the
-Slice 5 branch; the rest need their slices to land and the integrated
-suite to go green before they can be run. No example uses real data,
+are labelled with the slice that owns the code they exercise. All five
+slices have landed on the integration branch, the integrated suite is
+green, and the D1-D4 validation fixes are merged, so every example
+exercises code that exists on this branch. No example uses real data,
 real keys, or any host beyond `localhost`.
 
 ```ruby
@@ -119,8 +119,9 @@ response.parsed # => {"name" => "John", "age" => 30}
 ## Images (Slice 5)
 
 Images go to a vision-capable model as base64 in the message `images`
-array. The rendering code is on the Slice 5 branch; the end-to-end
-chat call needs Slice 1's render path.
+array. The rendering code and the end-to-end chat render path are both
+implemented on this branch and proven live (1x1 red PNG -> "Red";
+see docs/coverage.md probe record).
 
 ```ruby
 chat = RubyLLM.chat(model: 'gemma4:12b-mlx', provider: :ollama_native, assume_model_exists: true)

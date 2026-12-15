@@ -2,13 +2,14 @@
 
 What this gem does, what it provably does not do, and what is still
 unproven. Every claim names its evidence. "Proven" means observed
-against Ollama 0.40.21 with `gemma4:12b-mlx` on the local daemon
+against Ollama 0.40.22 with `gemma4:12b-mlx` on the local daemon
+(earlier integration probes ran on 0.40.21)
 (`http://127.0.0.1:11434`) unless stated otherwise. Anything else is
 marked unproven and is not claimed in the README, in capability lists,
 or in model matrices. The frozen source of truth is `CONTRACT.md`;
-this document is the Slice 5 foundation the coordinator finalises at
-integration — cross-slice rows say so explicitly and must be re-checked
-against the integrated suite before release.
+this document was finalised at integration and updated with the
+validation fixes — cross-slice rows are checked against the integrated
+suite, which is green.
 
 ## Operation status
 
@@ -127,14 +128,14 @@ audio input is subject to the same probe before it is claimed.
 |---|---|---|---|
 | 1 | Token counting / tokenization | **Answered: explicit non-support** (probe above) | Slice 5 |
 | 2 | Audio attachments | **Answered for chat: excluded, shape unproven** (probe above). Embed-media audio still open | Slice 5 (+ Slice 4 for embed media) |
-| 3 | Embed success shape | Open. Needs coordinator-approved pull of `nomic-embed-text` only, then a live probe; do not implement `parse_embedding_response` before it | Slice 4 |
+| 3 | Embed success shape | **Resolved: embed success shape proven live** with `nomic-embed-text` (768-float vectors; `dimensions:` passed through, 512 requested -> 512 floats, live-spec'd; see status table and CONTRACT amendments I2/I12) | Slice 4 |
 | 4 | `num_ctx` effect | Open. Accepted without error; effect unproven (no echo field) | Slices 1/2 |
 | 5 | Schema strictness | Open. One conforming sample only; probe with a deliberately non-conforming schema | Slice 3 |
 | 6 | Streaming tool-call fragmentation | Open. Frozen default: each line's `tool_calls` complete (`stream_keys: false`); needs a live streaming tool-call probe | Slices 2 + 3 |
 | 7 | Thinking string levels | Open. `gemma4:12b-mlx` lists boolean values only; do not assert string levels on it | Slice 2 |
 | 8 | `done_reason` beyond `"stop"` | Open. Only `"stop"` observed; add mappings by amendment when observed | Slice 1 |
 | 9 | `keep_alive` default | Open. `"5m"` accepted; no default frozen; needs before/after latency measurement | Slice 1 |
-| 10 | Thinking returned when `think: false` | Open. No probe sent `think: false` in the spike; Slice 5's image/audio probes sent `think: false` but did not inspect a thinking field (probes requested `content` only) — do not cite them for this question | Slice 2 |
+| 10 | Thinking returned when `think: false` | **Resolved: `think: false` returns no thinking field**, proven at protocol and chat layers and live-spec'd via `with_thinking(false)` (see status table and CONTRACT amendments I5/I11). String `think` levels remain open (Q7) | Slice 2 |
 | 11 | `prompt_eval_cached_count` and durations | Frozen as ignored. Revisit only if a consumer needs them, by amendment with a probe | Slice 1 |
 
 ## Limitations that are decisions, not gaps

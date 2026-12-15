@@ -13,8 +13,12 @@ explicitly-unsupported declarations are implemented. The build contract
 in [`CONTRACT.md`](CONTRACT.md) records the frozen seam signatures and
 wire decisions, including the validation-fix amendments I11-I14. See
 [`docs/coverage.md`](docs/coverage.md) for exactly what is proven, what
-is pending, and what is explicitly unsupported. The gem is not
-validated, published, or wired into any application yet.
+is pending, and what is explicitly unsupported. The gem was independently re-validated MERGE-READY (local-only) at
+13:33 SGT on 15 Dec 2026 on the validation-fix head `cf4e178`
+(244 examples, 0 failures; D1-D4 live-probed). It is not published
+or wired into any application. The gemspec placeholders must be
+replaced and benchmarks re-run on the fixed head before any publish
+or performance claim.
 
 This gem targets RubyLLM `~> 2.2` and Ruby `>= 3.2`. It is a community
 provider gem: it is not part of RubyLLM core, and no push, publish, pull
