@@ -230,9 +230,8 @@ RSpec.describe RubyLLM::Providers::OllamaNative do
     expect(protocol.embedding_url(model: 'x')).to eq('api/embed')
     expect(protocol.render_embedding_payload('text', model: 'x', dimensions: nil))
       .to eq({ model: 'x', input: 'text' })
-    expect do
-      protocol.render_embedding_payload('text', model: 'x', dimensions: 512)
-    end.to raise_error(ArgumentError, /dimensions/)
+    expect(protocol.render_embedding_payload('text', model: 'x', dimensions: 512))
+      .to eq({ model: 'x', input: 'text', dimensions: 512 })
     embedding = protocol.parse_embedding_response(embed_response, model: 'x', text: 'text')
     expect(embedding.vectors).to eq([0.1, 0.2])
     expect(embedding.model).to eq('x')

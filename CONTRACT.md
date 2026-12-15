@@ -882,8 +882,13 @@ only via `/api/show` (Slice 4's `fetch_show` metadata, section 3.9).
   (`with_provider_options(options: {logprobs: true})`); a top-level
   `logprobs` provider option is misplaced and is not relocated.
   Nothing in the current consumers reads logprobs.
-- `think` must never be passed via `provider_options`: thinking goes
-  through `thinking:` / `render_think` only (section 3.5).
+- `think` goes through `thinking:` / `render_think` only (section 3.5)
+  as the documented API. A `think:` value passed via
+  `provider_options` is honoured at the wire level by the base
+  deep-merge after `render_payload` (section 3.2); combining it with
+  `thinking:` is caller error. Do not document provider-options
+  `think:` as the thinking API, and do not rely on it in specs except
+  to record the deep-merge behaviour (amendment I14).
 
 ### 3.9 Model catalog (Slice 4)
 
@@ -937,10 +942,13 @@ only via `/api/show` (Slice 4's `fetch_show` metadata, section 3.9).
   probe it (section 6) and amend this contract with the observed
   shape before implementing `parse_embedding_response`. Until then the
   seam stays a stub and `embed` raises `RubyLLM::Error` (section 4).
-- `dimensions:` has no native parameter (model-fixed). `Provider#embed`
-  does not reject it, so `render_embedding_payload` must raise
-  `ArgumentError, 'dimensions is not supported by ollama_native
-  embeddings (model-fixed)'` when `dimensions` is non-`nil`.
+- `dimensions:` is passed through to the daemon as a top-level field
+  in `render_embedding_payload` (validation fix D2, amendment I12).
+  Live probes (Ollama 0.40.21 + `nomic-embed-text`) returned
+  512-float vectors for `dimensions: 512` and 256-float vectors for
+  `dimensions: 256`; a live spec asserts the 512 case. No client-side
+  validation is applied; the daemon is the authority on supported
+  values. When `dimensions:` is `nil` it is omitted from the payload.
 - `task_type:` / `title:` are rejected by the provider before the
   protocol runs: `rejected_options(:embed)` returns
   `%i[task_type title]` (ChatCompletions::Embeddings precedent,
@@ -967,10 +975,11 @@ only via `/api/show` (Slice 4's `fetch_show` metadata, section 3.9).
 | `:paint`, `:transcribe`, `:upload` | `[]` (base default) | operations unsupported (section 4); base `reject_options` call sites in `provider.rb` never reach a native implementation |
 | all others | `[]` (base default) | — |
 
-`dimensions` (embed) is enforced in `render_embedding_payload`, not in
-`rejected_options`, because the provider never passes it to
-`reject_options`. Slices must not add entries to `rejected_options`
-without a contract amendment naming the enforcement call site.
+`dimensions` (embed) is passed through in `render_embedding_payload`,
+not in `rejected_options`, because the provider never passes it to
+`reject_options` (amendment I12). Slices must not add entries to
+`rejected_options` without a contract amendment naming the enforcement
+call site.
 
 ### 3.12 Provider configuration (Slice 1)
 
@@ -1047,7 +1056,7 @@ new error class for these cases.
 | Chat / render (until Slice 1 lands) | `render_payload` stub | `RubyLLM::Error, "OllamaNative doesn't support chat"` via `UnsupportedOperations` (`render`) / `complete_request`. |
 | Thinking budget | `thinking.budget` set | `ArgumentError, 'Ollama has no thinking budget; use effort:'` (section 3.2), not a `RubyLLM::Error`. |
 | Tool choice / single-call restriction | `tool_prefs` with `choice:` / `calls:` | `ArgumentError` with the frozen messages in section 3.6, not a `RubyLLM::Error`. |
-| Embed `dimensions:` | non-`nil` `dimensions:` | `ArgumentError` with the frozen message in section 3.10. |
+| Embed `dimensions:` | `dimensions:` given | Passed through to the daemon (section 3.10, amendment I12); no `ArgumentError`. |
 | Embed `task_type:` / `title:` | non-`nil` values | `ArgumentError` from `reject_options(:embed, ...)` (section 3.11). |
 | Audio attachments (until the section 6 probe) | `supported_attachment?` returns `false` | Base preprocessing: the attachment is replaced/dropped per the chat's `unsupported_attachment:` setting. No silent base64 guess is sent. |
 
@@ -1355,7 +1364,8 @@ below silently rewrites a frozen wire shape.
   vectors. `render_embedding_payload` still raises the frozen
   `ArgumentError` (with a `NOTE:` comment recording the probe), and no
   dimensions support is implemented or documented. Dimensions support
-  needs a further amendment before it is built.
+  needs a further amendment before it is built. **Resolved by I12
+  below: dimensions is passed through and live-spec'd.**
 - **I3 — Spec-file naming tension.** Section 1 froze flat spec names
   (`ollama_native_media_spec.rb`, etc.) but the generator's
   `RSpec/SpecFilePathFormat` expects nested paths for `Native`
@@ -1374,7 +1384,9 @@ below silently rewrites a frozen wire shape.
   this provider/model (`thinking_off_control` is not implemented and is
   not in this contract). No live `with_thinking(false)` example is
   claimed. Fixing it needs a contract amendment (reasoning metadata
-  from Slice 4 and/or a provider override).
+  from Slice 4 and/or a provider override). **Resolved by I11 below:
+  the provider implements `thinking_off_control`; no reasoning
+  metadata is shipped.**
 - **I6 — Malformed NDJSON (Slice 2 choice, spec-covered).** A complete
   non-object JSON line is logged and skipped (mirrors base SSE
   handling); an unparseable complete line raises `RubyLLM::Error`.
@@ -1396,3 +1408,39 @@ below silently rewrites a frozen wire shape.
   temperature/coordinate types. The wire-format assertions (exact
   keys, integer type, tool-call Hash arguments, tool-result round
   trip) are unchanged and are the proof claimed.
+
+- **I11 — Thinking off control implemented (validation fix D1).**
+  `OllamaNative.thinking_off_control` returns `{ enabled: false }`
+  for any model id, so `Thinking::Config.disabled.resolve` no longer
+  raises at the chat layer and `with_thinking(false)` sends
+  `think: false`, proven live on `gemma4:12b-mlx` (no `thinking` field
+  returned; live spec in `ollama_native_thinking_spec.rb`). No
+  `reasoning_options` are shipped in the catalog: the daemon control
+  is the boolean `think` field, and `render_think` already mapped a
+  disabled config to `false`. This also answers open question Q10:
+  `think: false` returns no thinking field. Section 3.5 is unchanged.
+- **I12 — Dimensions passed through (validation fix D2).** Section
+  3.10 is amended: `render_embedding_payload` passes `dimensions:`
+  through as a top-level field (omitted when `nil`); the daemon
+  honours it (512 -> 512 floats, proven live). The frozen
+  `ArgumentError` and its `NOTE:` comment are removed. `task_type:` /
+  `title:` rejection is unchanged.
+- **I13 — Id-less tool-call ids synthesized (validation fix D4).**
+  `parse_tool_calls` passes each call's array position to
+  `parse_tool_call`, which synthesizes `ollama_native_tool_<position>`
+  (falling back to the wire `function.index`, then 0) only when the
+  wire carries no usable `id`. Explicit wire ids are kept, so
+  duplicate explicit ids still raise via `ToolCall.index`. Streaming
+  multi-tool fragmentation remains unproven (open question Q6).
+- **I14 — README and docs finalised for the integrated branch
+  (validation fix D3).** The Slice-5 branch language in the README
+  opening paragraph is replaced with the integrated-branch status;
+  the Thinking section's `with_thinking(false)` instruction is now
+  true (see I11) and is marked as proven live; the Embeddings section
+  states the D2 passthrough; the provider-options guidance now
+  prefers `with_thinking` while recording that a provider-options
+  `think:` is honoured by the base deep-merge (section 3.2) and must
+  not be combined with `thinking:`. A fresh live plain-ask example
+  (`What is 4 + 4?`) is recorded in a new cassette as live evidence
+  at fix time. The gemspec placeholders (D5) are left untouched as a
+  pre-publish gate; the gem must not be described as publishable.

@@ -5,6 +5,7 @@ module RubyLLM
     class OllamaNative < Provider
       class Native < RubyLLM::Protocol
         # Tool and structured-output seams. Owned by Slice 3. See CONTRACT.md sections 2 and 3.
+        # rubocop:disable-next Metrics/ModuleLength -- Slice 3 owns this single file per CONTRACT.md section 1; I13 adds the id synthesis helper here
         module Tools
           # Empty-parameters schema: no additionalProperties, no strict key (CONTRACT.md 3.6).
           EMPTY_PARAMETERS_SCHEMA = { 'type' => 'object', 'properties' => {}, 'required' => [] }.freeze
@@ -43,19 +44,21 @@ module RubyLLM
                                stream_keys: false)
             return nil unless tool_calls&.any?
 
-            calls = tool_calls.map do |call|
-              [stream_key_for(call), parse_tool_call(call, parse_arguments:, response:, finish_reason:)]
+            calls = tool_calls.each_with_index.map do |call, position|
+              [stream_key_for(call),
+               parse_tool_call(call, parse_arguments:, response:, finish_reason:, position:)]
             end
             return calls.to_h if stream_keys
 
             ToolCall.index(calls.map(&:last), by: :provider_call_id)
           end
 
-          def parse_tool_call(call, parse_arguments:, response:, finish_reason:)
+          def parse_tool_call(call, parse_arguments:, response:, finish_reason:, position: nil)
             arguments = call.dig('function', 'arguments')
             parsed = { arguments: arguments }
             parsed = ToolCall.parse_arguments(arguments, response:, finish_reason:) if parse_arguments
-            ToolCall.new(provider_call_id: call['id'], name: call.dig('function', 'name'), **parsed)
+            ToolCall.new(provider_call_id: call_id_for(call, position),
+                         name: call.dig('function', 'name'), **parsed)
           end
 
           def build_tool_choice(tool_choice)
@@ -106,6 +109,19 @@ module RubyLLM
             function = call['function']
             index = function['index'] if function.is_a?(Hash)
             index || call['index'] || call['id']
+          end
+
+          # The daemon normally supplies a wire `id` per call, but an
+          # id-less wire call must not collapse with another id-less
+          # call in ToolCall.index (validation defect D4, CONTRACT
+          # amendment I13). Synthesize a position-based id only when
+          # the wire carries none; an explicit wire id is always kept,
+          # so duplicate explicit ids still raise.
+          def call_id_for(call, position)
+            id = call['id']
+            return id if id && !(id.respond_to?(:empty?) && id.empty?)
+
+            "ollama_native_tool_#{position || call.dig('function', 'index') || 0}"
           end
 
           def validate_tool_choice!(choice)

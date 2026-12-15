@@ -6,16 +6,15 @@ and no fallback to one. It speaks only the native wire format: plain-string
 message content, base64 images in a message `images` array, NDJSON streaming,
 and flat usage counters. It never contacts Ollama Cloud.
 
-Status: **in development, unreleased.** The build contract in
-[`CONTRACT.md`](CONTRACT.md) is frozen and is the single source of truth
-for seam signatures, wire decisions, and unsupported operations. This
-branch (`feature/ollama-native-media`, Slice 5) lands media rendering, the
-token-counting/tokenization decision, and the explicitly-unsupported
-declarations. Chat, streaming, tools, model listing, and embeddings land
-with their owning slices; until they do, calling them raises
-`RubyLLM::Error` through the base unsupported-operations path. See
-[`docs/coverage.md`](docs/coverage.md) for exactly what is proven, what is
-pending, and what is explicitly unsupported.
+Status: **in development, unreleased, on the integration branch.**
+All five slices have landed and the integrated suite is green: chat,
+streaming, tools, model listing, embeddings, media rendering, and the
+explicitly-unsupported declarations are implemented. The build contract
+in [`CONTRACT.md`](CONTRACT.md) records the frozen seam signatures and
+wire decisions, including the validation-fix amendments I11-I14. See
+[`docs/coverage.md`](docs/coverage.md) for exactly what is proven, what
+is pending, and what is explicitly unsupported. The gem is not
+validated, published, or wired into any application yet.
 
 This gem targets RubyLLM `~> 2.2` and Ruby `>= 3.2`. It is a community
 provider gem: it is not part of RubyLLM core, and no push, publish, pull
@@ -77,11 +76,8 @@ response.content # => "4"
 ```
 
 All examples below use fake prompts and the locally pulled
-`gemma4:12b-mlx` model. Examples marked with a slice note need that
-slice's code, which lands separately; they are shown here so the
-integrated gem's surface is documented in one place. Do not rely on a
-marked example until its slice has landed and the integrated suite is
-green.
+`gemma4:12b-mlx` model. Slice notes below record which slice owns each
+surface; all of them have landed on the integration branch.
 
 ### Chat
 
@@ -144,6 +140,9 @@ chat = RubyLLM.chat(model: 'gemma4:12b-mlx', provider: :ollama_native, assume_mo
              .with_thinking(false)
 ```
 
+Turning thinking off this way is proven live on `gemma4:12b-mlx`:
+the response carries no `thinking` field (validation fix D1).
+
 Effort levels are model-defined strings discovered via `/api/show`
 (Slice 4); only boolean thinking values are proven for
 `gemma4:12b-mlx`, so do not assume a string level works on it. A thinking
@@ -174,7 +173,7 @@ response.parsed # => {"name" => "John", "age" => 30}
 
 ### Images
 
-Slice 5 (landed on this branch). Images travel as base64 strings in the
+Slice 5. Images travel as base64 strings in the
 message `images` array, on a vision-capable model. Attach with `with:`:
 
 ```ruby
@@ -190,13 +189,12 @@ handling applies. No video, document, or PDF rendering exists.
 
 ### Embeddings
 
-Slice 4. Endpoint `POST api/embed` with `{model:, input:}`. Passing `dimensions:` raises `ArgumentError` in this build, and
-`task_type:` / `title:` are rejected before the protocol runs. The
-success shape is proven live with `nomic-embed-text` (768-float
-vectors, input order preserved). Note: a live probe showed the
-daemon honours `dimensions` (512 requested returned 512 floats),
-so dimensions support is intentionally withheld pending a
-contract amendment, not because the daemon ignores the field.
+Slice 4. Endpoint `POST api/embed` with `{model:, input:}`.
+`dimensions:` is passed through to the daemon, which honours it
+(512 requested returned 512-float vectors with `nomic-embed-text`;
+768-float vectors without it), and `task_type:` / `title:` are
+rejected before the protocol runs. The success shape is proven
+live with `nomic-embed-text` (input order preserved).
 
 ```ruby
 embedding = RubyLLM.embed(
@@ -259,8 +257,13 @@ chat.with_provider_options(
 
 `options` keys are accepted by the daemon without error; acceptance is
 not proof a key took effect — `num_ctx` in particular has no echo field
-and its effect is unproven. Never pass `think:` through provider
-options; thinking goes through `with_thinking` only.
+and its effect is unproven. Prefer `with_thinking` for thinking control
+(it works, including `with_thinking(false)` — see Thinking above). A
+`think:` value passed through provider options is honoured at the wire
+level by the base deep-merge, but it is not the documented thinking
+API and must not be combined with `with_thinking`: a collision is
+caller error, and the deep-merged value wins (see CONTRACT.md
+section 3.2).
 
 ## Development
 

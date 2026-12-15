@@ -252,6 +252,38 @@ RSpec.describe RubyLLM::Providers::OllamaNative do
       expect(call.arguments).to eq('town' => 'Faketown')
     end
 
+    it 'synthesizes distinct ids for id-less wire calls (validation fix D4)' do
+      calls = [
+        { 'function' => { 'index' => 0, 'name' => 'fake_tool', 'arguments' => { 'town' => 'Faketown' } } },
+        { 'function' => { 'index' => 1, 'name' => 'fake_tool', 'arguments' => { 'town' => 'Othertown' } } }
+      ]
+
+      parsed = protocol.parse_tool_calls(calls)
+
+      expect(parsed.keys).to eq(%w[ollama_native_tool_0 ollama_native_tool_1])
+      expect(parsed['ollama_native_tool_0'].arguments).to eq('town' => 'Faketown')
+      expect(parsed['ollama_native_tool_1'].arguments).to eq('town' => 'Othertown')
+    end
+
+    it 'synthesizes distinct ids for empty-string wire ids' do
+      calls = [
+        { 'id' => '', 'function' => { 'index' => 0, 'name' => 'fake_tool', 'arguments' => {} } },
+        { 'id' => '', 'function' => { 'index' => 1, 'name' => 'fake_tool', 'arguments' => {} } }
+      ]
+
+      parsed = protocol.parse_tool_calls(calls)
+
+      expect(parsed.keys).to eq(%w[ollama_native_tool_0 ollama_native_tool_1])
+    end
+
+    it 'falls back to the function index for a direct parse_tool_call without an id' do
+      call = { 'function' => { 'index' => 2, 'name' => 'fake_tool', 'arguments' => {} } }
+
+      parsed = protocol.parse_tool_call(call, parse_arguments: true, response: nil, finish_reason: nil)
+
+      expect(parsed.provider_call_id).to eq('ollama_native_tool_2')
+    end
+
     it 'raises on a duplicate provider call id in one response' do
       calls = [
         { 'id' => 'call_1', 'function' => { 'index' => 0, 'name' => 'fake_tool', 'arguments' => {} } },

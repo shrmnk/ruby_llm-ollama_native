@@ -157,7 +157,7 @@ embedding = RubyLLM.embed(
 embedding.vectors # => [...]
 ```
 
-`dimensions:` raises `ArgumentError` (withheld pending a contract amendment; the daemon was probed honouring it); `task_type:` /
+`dimensions:` is passed through to the daemon (512 requested returned 512 floats); `task_type:` /
 `title:` are rejected before the protocol runs.
 
 ## Model listing (Slice 4)
@@ -203,7 +203,7 @@ response.tokens.input # => prompt_eval_count, set only after a real call
 
 - Do not point the base at a `/v1` URL. Configuration rejects it.
 - Do not estimate tokens locally and present them as provider counts.
-- Do not pass `think:` via provider options; use `with_thinking`.
+- Prefer `with_thinking` for thinking control; a `think:` passed via provider options is honoured by the base deep-merge but is not the documented API — do not combine the two.
 - Do not expect speech, transcription, image/video generation,
   moderation, reranking, OCR, caching, batches, or file uploads from
   this provider. Use the `:ollama` provider (OpenAI-compatible dialect)

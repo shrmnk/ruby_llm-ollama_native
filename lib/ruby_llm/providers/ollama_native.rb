@@ -21,6 +21,17 @@ module RubyLLM
       end
 
       class << self
+        # The native /api/chat `think` field accepts `false` for any
+        # model: /api/show reports boolean thinking values for
+        # gemma4:12b-mlx. Returning the disabled control lets
+        # Thinking::Config#disable resolve instead of raising "no off
+        # control" at the chat layer (validation defect D1, CONTRACT
+        # amendment I11). No reasoning_options are shipped: the daemon
+        # control is the boolean `think` field, not registry options.
+        def thinking_off_control(_model_id) # :nodoc:
+          { enabled: false }
+        end
+
         def configuration_options
           %i[ollama_native_api_base ollama_native_api_key]
         end
