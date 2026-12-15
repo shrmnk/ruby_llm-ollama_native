@@ -11,7 +11,7 @@
   position-based ids. Contract amendments I11-I14. Full `rake` green:
   244 examples, 0 failures (235 baseline + 9 new), RuboCop clean
   (37 files), Flay 0, ArchSpec passed. Independent re-validation still
-  owed; gemspec placeholders (D5) left as a pre-publish gate.
+  owed; gemspec placeholders (D5) replaced for the public GitHub repo; RubyGems publishing has NOT happened.
 
 - Integration (coordinator, 15 Dec 2026): Slices 1-5 merged with `--no-ff`
   in order (core, streaming, tools, models, media) onto the Step 0

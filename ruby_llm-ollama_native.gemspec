@@ -3,12 +3,12 @@
 Gem::Specification.new do |spec|
   spec.name = 'ruby_llm-ollama_native'
   spec.version = '0.1.0'
-  spec.authors = ['your-github-org']
-  spec.email = ['maintainers@example.com']
+  spec.authors = ['Sherman K']
+  spec.email = ['shrmnk@users.noreply.github.com']
 
   spec.summary = 'RubyLLM provider for OllamaNative.'
   spec.description = 'Adds OllamaNative provider support to RubyLLM.'
-  spec.homepage = 'https://github.com/your-github-org/ruby_llm-ollama_native'
+  spec.homepage = 'https://github.com/shrmnk/ruby_llm-ollama_native'
   spec.license = 'MIT'
   spec.required_ruby_version = '>= 3.2'
 

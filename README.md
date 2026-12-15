@@ -15,16 +15,17 @@ wire decisions, including the validation-fix amendments I11-I14. See
 [`docs/coverage.md`](docs/coverage.md) for exactly what is proven, what
 is pending, and what is explicitly unsupported. The gem was independently re-validated MERGE-READY (local-only) at
 13:33 SGT on 15 Dec 2026 on the validation-fix head `cf4e178`
-(244 examples, 0 failures; D1-D4 live-probed). It is not published
-or wired into any application. The gemspec placeholders must be
-replaced and benchmarks re-run on the fixed head before any publish
-or performance claim.
+(244 examples, 0 failures; D1-D4 live-probed). The code is published on GitHub at
+https://github.com/shrmnk/ruby_llm-ollama_native; the gem itself
+is not on RubyGems and is not wired into any application.
+Benchmarks must be re-run on the fixed head before any performance
+claim, and RubyGems publishing has not happened.
 
 This gem targets RubyLLM `~> 2.2` and Ruby `>= 3.2`. It is a community
-provider gem: it is not part of RubyLLM core, and no push, publish, pull
-request, or maintainer contact is authorised yet. The gemspec still
-carries the generator's author/homepage placeholders; they must be
-replaced before any publish.
+provider gem: it is not part of RubyLLM core, and no RubyGems publish, pull
+request, or maintainer contact has happened. The gemspec now carries
+the author name, the GitHub no-reply email, and the public repo
+homepage.
 
 ## Installation
 
@@ -40,7 +41,7 @@ And then run:
 bundle install
 ```
 
-Or install it directly:
+Or install it directly (only once published to RubyGems - not yet):
 
 ```sh
 gem install ruby_llm-ollama_native
