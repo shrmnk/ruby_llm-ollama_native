@@ -82,7 +82,7 @@ the protocol does not relocate it.
 | `options.temperature`, `options.num_predict` | Set by `temperature:` / `max_output_tokens:` on the chat call | The only sampling keys `render_payload` sets itself. |
 | Any other `options` key (`num_ctx`, `top_p`, `top_k`, `seed`, `repeat_penalty`, `min_p`, `logprobs`, …) | `with_provider_options(options: { num_ctx: 4096 })` | Accepted without error in the spike probe; acceptance is **not** proof the value took effect — `num_ctx` has no echo field and its effect is unproven (open question, Slice 1/2). |
 | `keep_alive` (top level) | `with_provider_options(keep_alive: '5m')` | No default is set by the gem. `"5m"` was accepted in the spike probe. Whether a default should exist is an open question (Slice 1), to be decided with a before/after latency measurement. |
-| `think` | **Never** via provider options | Thinking goes through `with_thinking` / `render_think` only. Passing `think:` through provider options as well as `thinking:` lets the deep-merged value win; that collision is caller error. |
+| `think` | Prefer `with_thinking`; provider-options `think:` honoured by deep-merge, not the API | Thinking goes through `with_thinking` / `render_think`. A `think:` passed through provider options is honoured at the wire level by the base deep-merge; combining it with `thinking:` lets the deep-merged value win; that collision is caller error. |
 
 `logprobs` is an `options`-nested key only; a top-level `logprobs`
 provider option is misplaced and is not relocated. Nothing in the
@@ -97,7 +97,7 @@ current consumers reads logprobs.
 | `:paint`, `:transcribe`, `:upload` | `[]` (base default) | Operations unsupported; the base `reject_options` call sites never reach a native implementation |
 | All others | `[]` (base default) | — |
 
-Embed `dimensions:` is enforced in `render_embedding_payload` (Slice 4),
+Embed `dimensions:` is passed through in `render_embedding_payload` (Slice 4, amendment I12),
 not in `rejected_options`, because the provider never passes it to
 `reject_options`. Do not add entries to `rejected_options` without a
 contract amendment naming the enforcement call site.

@@ -57,19 +57,16 @@ module RubyLLM
           # rubocop:disable-next Metrics/ParameterLists -- frozen dialect signature, CONTRACT.md section 2.6
           def render_embedding_payload(text, model:, dimensions:, task_type: nil, title: nil, with: [],
                                        provider_options: {})
-            # NOTE: probe, 15 Dec 2026: POST /api/embed on Ollama 0.40.21
-            # with nomic-embed-text honoured `dimensions` (512 requested
-            # returned 512-float vectors; 256 returned 256-float vectors),
-            # contradicting the frozen model-fixed assumption in
-            # CONTRACT.md section 3.10. The ArgumentError below is retained
-            # per the frozen contract pending a coordinator amendment;
-            # do not pass `dimensions` through without one.
-            raise ArgumentError, 'dimensions is not supported by ollama_native embeddings (model-fixed)' if dimensions
+            # `dimensions` is passed through: live probes (Ollama 0.40.21,
+            # nomic-embed-text) returned 512-float vectors for 512 and
+            # 256-float vectors for 256 (CONTRACT amendment I12). The
+            # daemon is the authority on supported values; no client-side
+            # validation is applied here.
             raise ArgumentError, 'task_type is not supported by ollama_native embeddings' if task_type
             raise ArgumentError, 'title is not supported by ollama_native embeddings' if title
 
             input = with.any? ? media_embedding_input(text, with) : text
-            { model: model, input: input }.merge(provider_options)
+            { model: model, input: input, dimensions: dimensions }.compact.merge(provider_options)
           end
 
           def parse_embedding_response(response, model:, text:)

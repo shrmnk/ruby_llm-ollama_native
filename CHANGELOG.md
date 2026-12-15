@@ -2,6 +2,17 @@
 
 ## 0.1.0 (unreleased)
 
+- Validation fixes D1-D4 (15 Dec 2026, fix branch off integration head
+  `13a812f`): `thinking_off_control` implemented so
+  `with_thinking(false)` sends `think: false` (proven live, no
+  `thinking` field returned); `dimensions:` passed through to the
+  daemon (512-float vectors proven live); README finalised for the
+  integrated branch; id-less wire tool calls get synthesized
+  position-based ids. Contract amendments I11-I14. Full `rake` green:
+  244 examples, 0 failures (235 baseline + 9 new), RuboCop clean
+  (37 files), Flay 0, ArchSpec passed. Independent re-validation still
+  owed; gemspec placeholders (D5) left as a pre-publish gate.
+
 - Integration (coordinator, 15 Dec 2026): Slices 1-5 merged with `--no-ff`
   in order (core, streaming, tools, models, media) onto the Step 0
   skeleton. Two merge conflicts resolved preserving both sides

@@ -44,10 +44,10 @@ RSpec.describe RubyLLM::Providers::OllamaNative do
       expect(payload).to eq({ model: model_id, input: 'fake text', keep_alive: '5m' })
     end
 
-    it 'rejects dimensions with the frozen message' do
-      expect do
-        protocol.render_embedding_payload('fake text', model: model_id, dimensions: 512)
-      end.to raise_error(ArgumentError, 'dimensions is not supported by ollama_native embeddings (model-fixed)')
+    it 'passes dimensions through in the payload (validation fix D2)' do
+      payload = protocol.render_embedding_payload('fake text', model: model_id, dimensions: 512)
+
+      expect(payload).to eq({ model: model_id, input: 'fake text', dimensions: 512 })
     end
 
     it 'rejects task_type and title when called directly' do
@@ -175,11 +175,13 @@ RSpec.describe RubyLLM::Providers::OllamaNative do
       end.to raise_error(RubyLLM::Error, /no-such-model-xyz/)
     end
 
-    it 'raises for dimensions before making a request' do
-      expect do
-        protocol.embed('fake text', model: model_id, dimensions: 512)
-      end.to raise_error(ArgumentError, /dimensions/)
-      expect(a_request(:post, embed_url)).not_to have_been_made
+    it 'sends dimensions to the daemon (validation fix D2)' do
+      embedding = protocol.embed('fake text', model: model_id, dimensions: 512)
+
+      expect(embedding).to be_a(RubyLLM::Embedding)
+      expect(a_request(:post, embed_url).with do |request|
+        JSON.parse(request.body)['dimensions'] == 512
+      end).to have_been_made
     end
   end
 
@@ -197,6 +199,19 @@ RSpec.describe RubyLLM::Providers::OllamaNative do
   describe '#embedding_media?' do
     it 'is true' do
       expect(protocol.embedding_media?).to be(true)
+    end
+  end
+
+  describe 'live dimensions passthrough (validation fix D2)', :live do
+    include_context 'with configured RubyLLM'
+
+    it 'ollama_native/nomic-embed-text returns 512-float vectors when dimensions is 512' do
+      embedding = RubyLLM.embed(
+        'fake probe text', model: 'nomic-embed-text', provider: :ollama_native,
+                           assume_model_exists: true, dimensions: 512
+      )
+
+      expect(embedding.vectors.length).to eq(512)
     end
   end
 end
